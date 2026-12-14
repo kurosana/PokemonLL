@@ -14,6 +14,8 @@ export type GblMatch = {
   result: GblResult;
   self: GblMon[];
   opponent: GblMon[];
+  /** アプリが取った対戦日時。分まで。 */
+  playedAt?: string;
   recordedAt: string;
 };
 

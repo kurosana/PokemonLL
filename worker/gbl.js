@@ -49,6 +49,7 @@ export function seedMatches() {
     self,
     opponent,
     recordedAt: at(minute),
+    playedAt: at(minute),
   });
   return [
     row(
@@ -121,6 +122,34 @@ function parseParty(value) {
   return party;
 }
 
+/** アプリが取った対戦日時。オフセットが無いときは日本時間。分まで。 */
+export function parsePlayedAt(value) {
+  const raw = String(value ?? "").trim();
+  if (!raw) return { error: "対戦した日時がありません" };
+  const matched = raw.match(
+    /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/,
+  );
+  if (!matched) return { error: "日時は年月日と、分までの時刻です" };
+  const month = Number(matched[2]);
+  const day = Number(matched[3]);
+  const hour = Number(matched[4]);
+  const minute = Number(matched[5]);
+  const second = matched[6] ? Number(matched[6]) : 0;
+  const zone = matched[7] ?? "";
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) {
+    return { error: "日時は年月日と、分までの時刻です" };
+  }
+  const pad = (n) => String(n).padStart(2, "0");
+  let iso = `${matched[1]}-${pad(month)}-${pad(day)}T${pad(hour)}:${pad(minute)}:${pad(second)}`;
+  if (!zone) iso += "+09:00";
+  else if (zone === "Z") iso += "Z";
+  else if (zone.includes(":")) iso += zone;
+  else iso += `${zone.slice(0, 3)}:${zone.slice(3)}`;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return { error: "日時は年月日と、分までの時刻です" };
+  return { playedAt: date.toISOString() };
+}
+
 function cleanClientId(value) {
   const id = String(value ?? "").trim();
   if (!id) return "";
@@ -143,6 +172,8 @@ export function parseMatch(body, now = new Date()) {
   if (!self || !opponent) return { error: "自分と相手は、ポケモン3体ずつです" };
   const clientId = cleanClientId(body.clientId);
   if (clientId == null) return { error: "clientId の形が違います" };
+  const played = parsePlayedAt(body.playedAt);
+  if (played.error || !played.playedAt) return { error: played.error ?? "対戦した日時がありません" };
   return {
     match: {
       id: crypto.randomUUID(),
@@ -152,6 +183,7 @@ export function parseMatch(body, now = new Date()) {
       result,
       self,
       opponent,
+      playedAt: played.playedAt,
       recordedAt: now.toISOString(),
     },
   };

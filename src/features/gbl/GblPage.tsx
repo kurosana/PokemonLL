@@ -58,9 +58,10 @@ export function GblPage() {
   }, [matches]);
 
   const rows = useMemo(() => {
+    const at = (row: GblMatch) => row.playedAt || row.recordedAt;
     return (matches ?? [])
       .filter((row) => row.player === player && row.league === league)
-      .sort((a, b) => (a.recordedAt < b.recordedAt ? 1 : -1));
+      .sort((a, b) => (at(a) < at(b) ? 1 : -1));
   }, [league, matches, player]);
 
   return (
@@ -125,14 +126,7 @@ export function GblPage() {
           {rows.length === 0 ? <p className="note">このリーグの記録はまだありません。</p> : null}
           <div className="gbl-log" role="list">
             {rows.map((row) => (
-              <article key={row.id} className="gbl-row" role="listitem">
-                <span className={row.result === "win" ? "gbl-result is-win" : "gbl-result is-loss"}>
-                  {row.result === "win" ? "勝" : "負"}
-                </span>
-                <Party mons={row.self} label="自分" side="self" />
-                <span className="gbl-vs">対</span>
-                <Party mons={row.opponent} label="相手" side="foe" />
-              </article>
+              <MatchRow key={row.id} row={row} />
             ))}
           </div>
         </>
@@ -141,15 +135,56 @@ export function GblPage() {
   );
 }
 
-function Party({ mons, label, side }: { mons: GblMon[]; label: string; side: "self" | "foe" }) {
+function MatchRow({ row }: { row: GblMatch }) {
+  const when = matchWhen(row.playedAt || row.recordedAt);
+  const won = row.result === "win";
+  const names = (mons: GblMon[]) => mons.map((mon) => mon.name).join("、");
+  const label = [
+    won ? "勝ち" : "負け",
+    `自分 ${names(row.self)}`,
+    `相手 ${names(row.opponent)}`,
+    when ? `${when.date} ${when.time}` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
-    <div className={`gbl-party is-${side}`} aria-label={label}>
+    <article className="gbl-row" role="listitem" aria-label={label}>
+      <div className="gbl-line">
+        <span className={won ? "gbl-result is-win" : "gbl-result is-loss"}>{won ? "WIN" : "LOSE"}</span>
+        <Party mons={row.self} />
+        <span className="gbl-vs">VS</span>
+        <Party mons={row.opponent} />
+      </div>
+      {when ? (
+        <time className="gbl-when" dateTime={row.playedAt || row.recordedAt}>
+          <span>{when.date}</span>
+          <span className="num">{when.time}</span>
+        </time>
+      ) : null}
+    </article>
+  );
+}
+
+function Party({ mons }: { mons: GblMon[] }) {
+  return (
+    <div className="gbl-party">
       {mons.map((mon, index) => (
-        <span className="gbl-mon" key={`${mon.id}-${index}`}>
-          <PokemonDotSprite pokemonId={mon.id} form={mon.form} alt="" size={28} />
-          <span className="gbl-mon-name">{mon.name}</span>
-        </span>
+        <PokemonDotSprite key={`${mon.id}-${index}`} pokemonId={mon.id} form={mon.form} alt="" size={28} />
       ))}
     </div>
   );
+}
+
+function matchWhen(iso: string) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  const zone = "Asia/Tokyo";
+  const day = new Intl.DateTimeFormat("ja-JP", { timeZone: zone, month: "numeric", day: "numeric" }).format(date);
+  const time = new Intl.DateTimeFormat("ja-JP", {
+    timeZone: zone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(date);
+  return { date: day, time };
 }

@@ -19,13 +19,14 @@ Content-Type: application/json
 
 ## 1件の中身
 
-プレイヤー名、自分3体、相手3体、勝ち負け、リーグ。この5つだけです。
+プレイヤー名、自分3体、相手3体、勝ち負け、リーグ、対戦した日時。この6つです。日時はアプリが取る値で、分までです。
 
 ```json
 {
   "player": "dummy",
   "league": "great",
   "result": "win",
+  "playedAt": "2026-11-22T10:10",
   "self": [
     { "id": 376, "name": "メタグロス" },
     { "id": 149, "name": "カイリュー" },
@@ -45,10 +46,11 @@ Content-Type: application/json
 | `player` | 表示するプレイヤー名。前後の空白は捨てる。1〜24文字。改行は不可 |
 | `league` | `little` リトル、`great` スーパー、`ultra` ハイパー、`master` マスター。日本語の `リトル` `スーパー` `ハイパー` `マスター` と、それぞれの「〜リーグ」も受け取れる |
 | `result` | `win` または `loss`。`勝ち` `勝` `負け` `負` も受け取れる |
-| `self` | 自分のポケモン。必ず3体、この順が並びの左から |
-| `opponent` | 相手のポケモン。必ず3体 |
+| `playedAt` | 対戦した日時。分まで。`2026-11-22T10:10` のように、年月日と時分を入れる。秒が付いていても受け取れる。末尾に `Z` や `+09:00` が無いときは日本時間として扱う。画面では日本時間の日付と時刻を出す |
+| `self` | 自分のポケモン。必ず3体。画面ではこの順に、左の3枚の絵になる |
+| `opponent` | 相手のポケモン。必ず3体。画面では VS の右の3枚の絵になる |
 | `id` | 全国図鑑番号。1〜2000の整数。絵はこの番号で出す |
-| `name` | 画面に出す名前。1〜24文字 |
+| `name` | ポケモン名。1〜24文字。画面の一覧には出さない。読み上げ用に残す |
 | `form` | 省略時は `Normal`。リージョンやメガなど、サイトのフォルム名を入れる。32文字まで |
 | `clientId` | 省略可。英数字と `_:.-` で80文字まで。同じプレイヤーで同じ値を再送しても、記録は増えない |
 
@@ -77,12 +79,14 @@ struct GblMatchBody: Codable {
     let player: String
     let league: String
     let result: String
+    /// "2026-11-22T10:10"。オフセット無しは日本時間。分まで。
+    let playedAt: String
     let selfTeam: [GblMon]
     let opponent: [GblMon]
     let clientId: String
 
     enum CodingKeys: String, CodingKey {
-        case player, league, result, opponent, clientId
+        case player, league, result, playedAt, opponent, clientId
         case selfTeam = "self"
     }
 }
@@ -100,11 +104,11 @@ func sendMatch(_ body: GblMatchBody) async throws {
 }
 ```
 
-リーグはアプリ内では `little` / `great` / `ultra` / `master` に揃えて送ると、あとから読みやすいです。対戦が終わったタイミングで1件送り、失敗したら同じ `clientId`（その対戦のUUID）でリトライします。
+リーグはアプリ内では `little` / `great` / `ultra` / `master` に揃えて送ると、あとから読みやすいです。`playedAt` は対戦終了時にアプリが取る日時を、分までに切って入れます。オフセットを付けない場合は端末のタイムゾーンではなく日本時間にしてください。対戦が終わったタイミングで1件送り、失敗したら同じ `clientId`（その対戦のUUID）でリトライします。
 
 ## Android（あとから）
 
-同じJSONを、同じURLへ `POST` します。Kotlin では `self` が予約語ではないので、そのままフィールド名にできます。OkHttp でも `HttpURLConnection` でも構いません。`Content-Type: application/json`、成功は 200 か 201、再送は同じ `clientId` です。
+同じJSONを、同じURLへ `POST` します。`playedAt` も同じ文字列です。Kotlin では `self` が予約語ではないので、そのままフィールド名にできます。OkHttp でも `HttpURLConnection` でも構いません。`Content-Type: application/json`、成功は 200 か 201、再送は同じ `clientId` です。
 
 ## 消すとき
 
