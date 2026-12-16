@@ -201,7 +201,9 @@ const BATCH_LIMIT = 100;
 const LIST_KEYS = ["matches", "records", "battles", "items", "data", "list", "games", "logs"];
 
 export function decodeGblBody(text) {
-  const raw = String(text ?? "").trim();
+  const raw = String(text ?? "")
+    .replace(/^\uFEFF/, "")
+    .trim();
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw);
@@ -245,17 +247,15 @@ function withParent(parent, item) {
 }
 
 function listInside(body) {
-  if (Array.isArray(body)) return body.filter(looksLikeMatch);
+  if (Array.isArray(body)) return body;
   if (!body || typeof body !== "object") return null;
   for (const key of LIST_KEYS) {
     if (!Array.isArray(body[key])) continue;
-    const items = body[key].filter(looksLikeMatch).map((item) => withParent(body, item));
-    if (items.length > 0) return items;
+    return body[key].map((item) => withParent(body, item));
   }
   for (const value of Object.values(body)) {
-    if (!Array.isArray(value)) continue;
-    const items = value.filter(looksLikeMatch).map((item) => withParent(body, item));
-    if (items.length > 1) return items;
+    if (!Array.isArray(value) || value.length < 2) continue;
+    if (value.some((item) => looksLikeMatch(item))) return value.map((item) => withParent(body, item));
   }
   return null;
 }
@@ -286,6 +286,8 @@ export function ingestMatches(existing, body, now = new Date()) {
   let matches = existing;
   const results = [];
   let createdCount = 0;
+  let changed = false;
+  let singleMatch = null;
   for (let index = 0; index < incoming.items.length; index += 1) {
     const parsed = parseMatch(incoming.items[index], now);
     if (parsed.error || !parsed.match) {
@@ -294,28 +296,63 @@ export function ingestMatches(existing, body, now = new Date()) {
     }
     const saved = withMatch(matches, parsed.match);
     matches = saved.matches;
+    singleMatch = saved.match;
     if (saved.created) createdCount += 1;
-    results.push({ index, created: saved.created, match: saved.match });
+    if (saved.changed) changed = true;
+    results.push({ index, created: saved.created, match: { clientId: saved.match.clientId } });
   }
 
-  const wrote = createdCount > 0;
   if (incoming.single) {
     const only = results[0];
-    if (only.error) return { status: 400, body: { error: only.error }, matches: existing, wrote: false };
-    return { status: only.created ? 201 : 200, body: { match: only.match, created: only.created }, matches, wrote };
+    if (only.error || !singleMatch) return { status: 400, body: { error: only.error }, matches: existing, wrote: false };
+    return {
+      status: only.created ? 201 : 200,
+      body: { match: singleMatch, created: only.created },
+      matches,
+      wrote: changed,
+    };
   }
-  if (!results.some((item) => item.match)) {
-    return { status: 400, body: { error: "保存できる対戦がありません", results }, matches: existing, wrote: false };
-  }
-  return { status: createdCount > 0 ? 201 : 200, body: { created: createdCount, results }, matches, wrote };
+  return {
+    status: createdCount > 0 ? 201 : 200,
+    body: { created: createdCount, results },
+    matches,
+    wrote: changed,
+  };
 }
 
-/** 中身が同じ再送だけ足さない。同じ clientId でも対戦が違えば別の1件にする。 */
+/**
+ * clientId がある対戦は、そのIDを1件とみなす。
+ * 同じIDの再送は増やさず、中身が違えばその1件を最新に更新する。
+ * IDが違う対戦は、パーティも時刻も同じでも別の1件にする。
+ */
 export function withMatch(matches, match) {
-  const finger = fingerprint(match);
-  const existing = matches.find((row) => fingerprint(row) === finger);
-  if (existing) return { matches, created: false, match: existing };
-  return { matches: [match, ...matches].slice(0, 2000), created: true, match };
+  if (match.clientId) {
+    const index = matches.findIndex((row) => row.clientId === match.clientId);
+    if (index >= 0) {
+      const current = matches[index];
+      if (fingerprint(current) === fingerprint(match)) {
+        return { matches, created: false, match: current, changed: false };
+      }
+      const next = {
+        ...current,
+        player: match.player,
+        league: match.league,
+        result: match.result,
+        self: match.self,
+        opponent: match.opponent,
+        playedAt: match.playedAt,
+        recordedAt: match.recordedAt,
+      };
+      const copy = matches.slice();
+      copy[index] = next;
+      return { matches: copy, created: false, match: next, changed: true };
+    }
+  } else {
+    const finger = fingerprint(match);
+    const existing = matches.find((row) => !row.clientId && fingerprint(row) === finger);
+    if (existing) return { matches, created: false, match: existing, changed: false };
+  }
+  return { matches: [match, ...matches].slice(0, 2000), created: true, match, changed: true };
 }
 
 export function withoutPlayer(matches, player) {

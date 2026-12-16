@@ -4,6 +4,7 @@ import { LeagueIconButton } from "../../components/LeagueIconButton";
 import { PokemonDotSprite } from "../../components/PokemonDotSprite";
 import type { LeagueMarkId } from "../../lib/pogo/leagueMark";
 import { loadGblMatches, type GblLeague, type GblMatch, type GblMon } from "./gblApi";
+import { gblSpriteOptions } from "./gblSprite";
 
 const LEAGUES: { id: GblLeague; label: string }[] = [
   { id: "little", label: "リトルカップ" },
@@ -168,9 +169,20 @@ function MatchRow({ row }: { row: GblMatch }) {
 function Party({ mons }: { mons: GblMon[] }) {
   return (
     <div className="gbl-party">
-      {mons.map((mon, index) => (
-        <PokemonDotSprite key={`${mon.id}-${index}`} pokemonId={mon.id} form={mon.form} alt="" size={34} />
-      ))}
+      {mons.map((mon, index) => {
+        const sprite = gblSpriteOptions(mon);
+        return (
+          <PokemonDotSprite
+            key={`${mon.id}-${mon.name}-${index}`}
+            pokemonId={mon.id}
+            form={sprite.form}
+            exact={sprite.exact}
+            spriteSuffix={sprite.spriteSuffix}
+            alt=""
+            size={34}
+          />
+        );
+      })}
     </div>
   );
 }
