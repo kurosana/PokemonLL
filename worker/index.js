@@ -1,7 +1,17 @@
-import { ADMIN_PASSWORD, parseMatch, seedMatches, withMatch, withoutPlayer } from "./gbl.js";
+import { ADMIN_PASSWORD, ingestMatches, seedMatches, withoutPlayer } from "./gbl.js";
 
 let memory = {};
 let gblMemory = null;
+let gblWrite = Promise.resolve();
+
+function withGblWrite(task) {
+  const run = gblWrite.then(task, task);
+  gblWrite = run.then(
+    () => {},
+    () => {},
+  );
+  return run;
+}
 
 async function readCounts(env) {
   if (env.POKEMON_PICKS) {
@@ -57,12 +67,11 @@ async function handleGbl(request, env) {
   }
   if (request.method === "POST") {
     const body = await request.json().catch(() => null);
-    const parsed = parseMatch(body);
-    if (parsed.error) return gblJson({ error: parsed.error }, 400);
-    const current = await readGbl(env);
-    const saved = withMatch(current, parsed.match);
-    if (saved.created) await writeGbl(env, saved.matches);
-    return gblJson({ match: saved.match, created: saved.created }, saved.created ? 201 : 200);
+    return withGblWrite(async () => {
+      const outcome = ingestMatches(await readGbl(env), body);
+      if (outcome.wrote) await writeGbl(env, outcome.matches);
+      return gblJson(outcome.body, outcome.status);
+    });
   }
   if (request.method === "DELETE") {
     const body = await request.json().catch(() => ({}));

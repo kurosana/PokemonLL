@@ -197,6 +197,53 @@ export function playersOf(matches) {
     .map(([name, count]) => ({ name, count }));
 }
 
+const BATCH_LIMIT = 100;
+
+function incomingItems(body) {
+  if (Array.isArray(body)) return { items: body };
+  if (body && typeof body === "object" && Array.isArray(body.matches)) return { items: body.matches };
+  if (body && typeof body === "object") return { single: true, items: [body] };
+  return { error: "jsonが必要です" };
+}
+
+/** 1件のオブジェクトも、対戦の配列も、同じ一覧へ足す。 */
+export function ingestMatches(existing, body, now = new Date()) {
+  const incoming = incomingItems(body);
+  if (incoming.error) return { status: 400, body: { error: incoming.error }, matches: existing, wrote: false };
+  if (!incoming.single && incoming.items.length === 0) {
+    return { status: 400, body: { error: "対戦がありません" }, matches: existing, wrote: false };
+  }
+  if (incoming.items.length > BATCH_LIMIT) {
+    return { status: 400, body: { error: `一度に送れるのは${BATCH_LIMIT}件までです` }, matches: existing, wrote: false };
+  }
+
+  let matches = existing;
+  const results = [];
+  let createdCount = 0;
+  for (let index = 0; index < incoming.items.length; index += 1) {
+    const parsed = parseMatch(incoming.items[index], now);
+    if (parsed.error || !parsed.match) {
+      results.push({ index, error: parsed.error ?? "jsonが必要です" });
+      continue;
+    }
+    const saved = withMatch(matches, parsed.match);
+    matches = saved.matches;
+    if (saved.created) createdCount += 1;
+    results.push({ index, created: saved.created, match: saved.match });
+  }
+
+  const wrote = createdCount > 0;
+  if (incoming.single) {
+    const only = results[0];
+    if (only.error) return { status: 400, body: { error: only.error }, matches: existing, wrote: false };
+    return { status: only.created ? 201 : 200, body: { match: only.match, created: only.created }, matches, wrote };
+  }
+  if (!results.some((item) => item.match)) {
+    return { status: 400, body: { error: "保存できる対戦がありません", results }, matches: existing, wrote: false };
+  }
+  return { status: createdCount > 0 ? 201 : 200, body: { created: createdCount, results }, matches, wrote };
+}
+
 /** 同じ clientId が既にあれば足さない。 */
 export function withMatch(matches, match) {
   if (match.clientId) {

@@ -1,6 +1,6 @@
 # GBLパーティ記録をサイトへ送る
 
-専用アプリ（まずは iPhone。あとから Android でも同じ口を使う）が、ポケモンGOで終わった対戦を PokemonLL に1件ずつ渡すときの取り決めです。サイト側の受け口はできています。アプリ側の送信は、まだ何も入っていません。
+専用アプリ（まずは iPhone。あとから Android でも同じ口を使う）が、ポケモンGOで終わった対戦を PokemonLL に渡すときの取り決めです。1件でも、複数件を1回にまとめてでも、同じURLへ送ります。
 
 ## 送る場所
 
@@ -11,7 +11,7 @@ Content-Type: application/json
 
 開発中のサイトでもパスは同じです。`/api/gbl-matches`
 
-この反映が本番に入るまでは、本番URLはまだこの口を持っていません。
+複数件を1回で受ける処理は、この文書の変更が本番に入ってから動きます。それより前の本番は、同時に複数リクエストが届くと1件しか残しません。
 
 ブラウザ以外からの送信なので、iOS の URLSession も Android の HTTP クライアントも、CORS は気にしなくて大丈夫です。ブラウザから試すとき用に、`OPTIONS` と `Access-Control-Allow-Origin: *` は返します。
 
@@ -54,13 +54,72 @@ Content-Type: application/json
 | `form` | 省略時は `Normal`。リージョンやメガなど、サイトのフォルム名を入れる。32文字まで |
 | `clientId` | 省略可。英数字と `_:.-` で80文字まで。同じプレイヤーで同じ値を再送しても、記録は増えない |
 
-成功すると `201` で、保存した1件が `match` に入って返ります。同じ `clientId` の再送は `200` で、既にある1件を返します。`created` が `false` です。
+1件だけ送ったときの成功は `201` で、保存した1件が `match` に入って返ります。同じ `clientId` の再送は `200` で、既にある1件を返します。`created` が `false` です。
 
 失敗は `400` で `{ "error": "理由" }` です。通信が途中で切れたときは、同じ `clientId` で送り直してください。
 
+## 複数件は1回のPOSTにまとめる
+
+アプリから複数件まとめて送るときは、14回に分けて同時に POST しないでください。本番の Worker はリクエストごとに別のプロセスで動くことがあり、同時に送るとお互いの保存を上書きして、1件だけが残ります。反映待ちで遅れて出てくることはありません。
+
+対戦の配列を、1つの JSON にして1回だけ POST します。並びは古い対戦が先、新しい対戦が後です。保存すると新しいものが一覧の上に来ます。`{ "matches": [ ... ] }` という形でも受け取れます。1回の上限は100件です。それより多いときは、応答が返ってから次の配列を送ります。
+
+```json
+[
+  {
+    "player": "dummy",
+    "league": "great",
+    "result": "win",
+    "playedAt": "2026-11-22T10:10",
+    "self": [
+      { "id": 376, "name": "メタグロス" },
+      { "id": 149, "name": "カイリュー" },
+      { "id": 184, "name": "マリルリ" }
+    ],
+    "opponent": [
+      { "id": 379, "name": "レジスチル" },
+      { "id": 3, "name": "フシギバナ" },
+      { "id": 445, "name": "ガブリアス" }
+    ],
+    "clientId": "match-1"
+  },
+  {
+    "player": "dummy",
+    "league": "great",
+    "result": "loss",
+    "playedAt": "2026-11-22T10:20",
+    "self": [
+      { "id": 208, "name": "ハガネール" },
+      { "id": 245, "name": "スイクン" },
+      { "id": 227, "name": "エアームド" }
+    ],
+    "opponent": [
+      { "id": 260, "name": "ラグラージ" },
+      { "id": 468, "name": "トゲキッス" },
+      { "id": 36, "name": "ピクシー" }
+    ],
+    "clientId": "match-2"
+  }
+]
+```
+
+新しく保存した件があると `201`、全部が既にある再送だと `200` です。
+
+```json
+{
+  "created": 2,
+  "results": [
+    { "index": 0, "created": true, "match": { "clientId": "match-1" } },
+    { "index": 1, "created": false, "match": { "clientId": "match-2" } }
+  ]
+}
+```
+
+`results` は送った配列と同じ順です。`created` が `true` の件は今回保存しました。`false` の件は、同じプレイヤーの同じ `clientId` が既にあったので足していません。`error` がある件は、その1件だけ失敗しています。ほかの件は保存されています。配列の中身が全部失敗したときだけ `400` です。通信ごと失敗したときは、同じ配列をそのまま送り直してください。
+
 ## 保存のされ方
 
-サイトは受け取った配列を、新しいものが先になるように溜めます。上限は2000件で、古いものから落ちます。
+サイトは受け取った対戦を、新しいものが先になるように溜めます。1回の配列は古いものから順に足すので、配列の最後が一番上になります。上限は2000件で、古いものから落ちます。
 
 本番で残すには、Cloudflare の KV を `GBL_MATCHES` という名前で Worker に結んでください。中身のキーは `matches` です。結びが無いあいだは、その Worker が生きているあいだだけのメモリに入り、再起動でダミーの5件に戻ります。ローカルの開発サーバは `work/gbl-matches.json` に書きます。
 
@@ -91,11 +150,11 @@ struct GblMatchBody: Codable {
     }
 }
 
-func sendMatch(_ body: GblMatchBody) async throws {
+func sendMatches(_ bodies: [GblMatchBody]) async throws {
     var request = URLRequest(url: URL(string: "https://pokemon-ll.tsutayuki.workers.dev/api/gbl-matches")!)
     request.httpMethod = "POST"
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-    request.httpBody = try JSONEncoder().encode(body)
+    request.httpBody = try JSONEncoder().encode(bodies)
     let (data, response) = try await URLSession.shared.data(for: request)
     guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
         throw URLError(.badServerResponse)
@@ -104,11 +163,11 @@ func sendMatch(_ body: GblMatchBody) async throws {
 }
 ```
 
-リーグはアプリ内では `little` / `great` / `ultra` / `master` に揃えて送ると、あとから読みやすいです。`playedAt` は対戦終了時にアプリが取る日時を、分までに切って入れます。オフセットを付けない場合は端末のタイムゾーンではなく日本時間にしてください。対戦が終わったタイミングで1件送り、失敗したら同じ `clientId`（その対戦のUUID）でリトライします。
+複数件は `[GblMatchBody]` をそのままエンコードして、1回の POST にします。1件のときも配列に入れて送って構いません。14件を `Task` で同時に送らないでください。リーグはアプリ内では `little` / `great` / `ultra` / `master` に揃えて送ると、あとから読みやすいです。`playedAt` は対戦終了時にアプリが取る日時を、分までに切って入れます。オフセットを付けない場合は端末のタイムゾーンではなく日本時間にしてください。失敗したら同じ `clientId`（その対戦のUUID）を入れた配列でリトライします。
 
 ## Android（あとから）
 
-同じJSONを、同じURLへ `POST` します。`playedAt` も同じ文字列です。Kotlin では `self` が予約語ではないので、そのままフィールド名にできます。OkHttp でも `HttpURLConnection` でも構いません。`Content-Type: application/json`、成功は 200 か 201、再送は同じ `clientId` です。
+同じJSONを、同じURLへ `POST` します。複数件は JSON の配列1つです。`playedAt` も同じ文字列です。Kotlin では `self` が予約語ではないので、そのままフィールド名にできます。OkHttp でも `HttpURLConnection` でも構いません。`Content-Type: application/json`、成功は 200 か 201、再送は同じ `clientId` です。
 
 ## 消すとき
 
