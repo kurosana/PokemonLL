@@ -169,7 +169,7 @@ function Party({ mons }: { mons: GblMon[] }) {
   return (
     <div className="gbl-party">
       {mons.map((mon, index) => (
-        <PokemonDotSprite key={`${mon.id}-${index}`} pokemonId={mon.id} form={mon.form} alt="" size={31} />
+        <PokemonDotSprite key={`${mon.id}-${index}`} pokemonId={mon.id} form={mon.form} alt="" size={34} />
       ))}
     </div>
   );

@@ -5174,23 +5174,23 @@ body.is-chase::before {
 
 .gbl-row {
   justify-content: flex-start;
-  gap: 0.5rem;
-  min-height: 2.37rem;
-  padding: 0.18rem 0.45rem;
+  gap: 0.55rem;
+  min-height: 2.61rem;
+  padding: 0.2rem 0.5rem;
 }
 
 .gbl-line {
   display: flex;
   align-items: center;
   flex: none;
-  gap: 0.4rem;
+  gap: 0.44rem;
   min-width: 0;
 }
 
 .gbl-result {
   flex: none;
-  min-width: 3rem;
-  font-size: 0.86rem;
+  min-width: 3.3rem;
+  font-size: 0.95rem;
   font-weight: 800;
   letter-spacing: 0.02em;
   line-height: 1;
@@ -5212,15 +5212,15 @@ body.is-chase::before {
 }
 
 .gbl-party .pokemon-dot-sprite {
-  width: 31px !important;
-  height: 31px !important;
+  width: 34px !important;
+  height: 34px !important;
   flex: none;
 }
 
 .gbl-vs {
   flex: none;
   color: #111;
-  font-size: 0.8rem;
+  font-size: 0.88rem;
   font-weight: 800;
   letter-spacing: 0.04em;
 }
@@ -5238,18 +5238,33 @@ body.is-chase::before {
 
 .gbl-when-date {
   color: var(--text);
-  font-size: 0.88rem;
+  font-size: 0.97rem;
   font-weight: 800;
 }
 
 .gbl-when-time {
-  font-size: 0.72rem;
+  font-size: 0.79rem;
   font-weight: 650;
 }
 
-@container (max-width: 19.25rem) {
+@container (max-width: 23rem) {
   .gbl-when {
     display: none;
+  }
+}
+
+@media (max-width: 380px) {
+  .gbl-row {
+    padding-inline: 0.28rem;
+    gap: 0.28rem;
+  }
+
+  .gbl-line {
+    gap: 0.2rem;
+  }
+
+  .gbl-result {
+    min-width: 2.85rem;
   }
 }
 
@@ -5286,30 +5301,30 @@ body.is-chase::before {
   }
 
   .gbl-row {
-    min-height: 2.7rem;
-    padding: 0.28rem 0.7rem;
-    gap: 0.75rem;
+    min-height: 2.97rem;
+    padding: 0.31rem 0.77rem;
+    gap: 0.83rem;
   }
 
   .gbl-line {
-    gap: 0.55rem;
+    gap: 0.61rem;
   }
 
   .gbl-result {
-    min-width: 3.4rem;
-    font-size: 1.01rem;
+    min-width: 3.75rem;
+    font-size: 1.11rem;
   }
 
   .gbl-vs {
-    font-size: 0.92rem;
+    font-size: 1.01rem;
   }
 
   .gbl-when-date {
-    font-size: 1.05rem;
+    font-size: 1.16rem;
   }
 
   .gbl-when-time {
-    font-size: 0.82rem;
+    font-size: 0.9rem;
   }
 }
 
