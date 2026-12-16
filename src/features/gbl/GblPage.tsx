@@ -157,8 +157,8 @@ function MatchRow({ row }: { row: GblMatch }) {
       </div>
       {when ? (
         <time className="gbl-when" dateTime={row.playedAt || row.recordedAt}>
-          <span>{when.date}</span>
-          <span className="num">{when.time}</span>
+          <span className="gbl-when-date">{when.date}</span>
+          <span className="gbl-when-time num">{when.time}</span>
         </time>
       ) : null}
     </article>
@@ -169,7 +169,7 @@ function Party({ mons }: { mons: GblMon[] }) {
   return (
     <div className="gbl-party">
       {mons.map((mon, index) => (
-        <PokemonDotSprite key={`${mon.id}-${index}`} pokemonId={mon.id} form={mon.form} alt="" size={28} />
+        <PokemonDotSprite key={`${mon.id}-${index}`} pokemonId={mon.id} form={mon.form} alt="" size={31} />
       ))}
     </div>
   );
