@@ -5176,7 +5176,7 @@ body.is-chase::before {
   justify-content: flex-start;
   gap: 0.55rem;
   min-height: 2.61rem;
-  padding: 0.2rem 0.5rem;
+  padding: 0.2rem 0.35rem;
 }
 
 .gbl-line {
@@ -5189,7 +5189,8 @@ body.is-chase::before {
 
 .gbl-result {
   flex: none;
-  min-width: 3.3rem;
+  min-width: 0;
+  margin-right: 0.48rem;
   font-size: 0.95rem;
   font-weight: 800;
   letter-spacing: 0.02em;
@@ -5247,7 +5248,7 @@ body.is-chase::before {
   font-weight: 650;
 }
 
-@container (max-width: 23rem) {
+@container (max-width: 20rem) {
   .gbl-when {
     display: none;
   }
@@ -5264,7 +5265,8 @@ body.is-chase::before {
   }
 
   .gbl-result {
-    min-width: 2.85rem;
+    min-width: 0;
+    margin-right: 0.25rem;
   }
 }
 
@@ -5311,7 +5313,8 @@ body.is-chase::before {
   }
 
   .gbl-result {
-    min-width: 3.75rem;
+    min-width: 0;
+    margin-right: 0.58rem;
     font-size: 1.11rem;
   }
 
