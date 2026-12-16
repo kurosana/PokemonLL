@@ -1,4 +1,4 @@
-import { ADMIN_PASSWORD, ingestMatches, seedMatches, withoutPlayer } from "./gbl.js";
+import { ADMIN_PASSWORD, decodeGblBody, ingestMatches, seedMatches, withoutPlayer } from "./gbl.js";
 
 let memory = {};
 let gblMemory = null;
@@ -66,7 +66,7 @@ async function handleGbl(request, env) {
     return gblJson({ matches });
   }
   if (request.method === "POST") {
-    const body = await request.json().catch(() => null);
+    const body = decodeGblBody(await request.text());
     return withGblWrite(async () => {
       const outcome = ingestMatches(await readGbl(env), body);
       if (outcome.wrote) await writeGbl(env, outcome.matches);

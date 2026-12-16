@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
-import { ADMIN_PASSWORD, ingestMatches, seedMatches, withoutPlayer } from "./worker/gbl.js";
+import { ADMIN_PASSWORD, decodeGblBody, ingestMatches, seedMatches, withoutPlayer } from "./worker/gbl.js";
 import react from "@vitejs/plugin-react";
 import { cloudflare } from "@cloudflare/vite-plugin";
 
@@ -116,7 +116,8 @@ function gblMatches(): Plugin {
         const chunks: Buffer[] = [];
         req.on("data", (chunk) => chunks.push(Buffer.from(chunk)));
         req.on("end", () => {
-          const body = JSON.parse(Buffer.concat(chunks).toString() || "null");
+          const raw = Buffer.concat(chunks).toString() || "null";
+          const body = decodeGblBody(raw);
           if (req.method === "POST") {
             const outcome = ingestMatches(read(), body);
             if (outcome.wrote) write(outcome.matches);

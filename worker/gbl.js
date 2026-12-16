@@ -198,12 +198,78 @@ export function playersOf(matches) {
 }
 
 const BATCH_LIMIT = 100;
+const LIST_KEYS = ["matches", "records", "battles", "items", "data", "list", "games", "logs"];
+
+export function decodeGblBody(text) {
+  const raw = String(text ?? "").trim();
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (typeof parsed === "string") {
+      try {
+        return JSON.parse(parsed);
+      } catch {
+        return parsed;
+      }
+    }
+    return parsed;
+  } catch {
+    const lines = raw
+      .split(/\n+/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    if (lines.length < 2) return null;
+    const items = [];
+    for (const line of lines) {
+      try {
+        items.push(JSON.parse(line));
+      } catch {
+        return null;
+      }
+    }
+    return items;
+  }
+}
+
+function looksLikeMatch(item) {
+  return Boolean(item && typeof item === "object" && !Array.isArray(item) && (item.self || item.opponent || item.result || item.playedAt));
+}
+
+function withParent(parent, item) {
+  if (!parent || Array.isArray(parent) || !item || typeof item !== "object" || Array.isArray(item)) return item;
+  const next = { ...item };
+  for (const key of ["player", "league", "result", "playedAt"]) {
+    if (next[key] == null || next[key] === "") next[key] = parent[key];
+  }
+  return next;
+}
+
+function listInside(body) {
+  if (Array.isArray(body)) return body.filter(looksLikeMatch);
+  if (!body || typeof body !== "object") return null;
+  for (const key of LIST_KEYS) {
+    if (!Array.isArray(body[key])) continue;
+    const items = body[key].filter(looksLikeMatch).map((item) => withParent(body, item));
+    if (items.length > 0) return items;
+  }
+  for (const value of Object.values(body)) {
+    if (!Array.isArray(value)) continue;
+    const items = value.filter(looksLikeMatch).map((item) => withParent(body, item));
+    if (items.length > 1) return items;
+  }
+  return null;
+}
 
 function incomingItems(body) {
-  if (Array.isArray(body)) return { items: body };
-  if (body && typeof body === "object" && Array.isArray(body.matches)) return { items: body.matches };
-  if (body && typeof body === "object") return { single: true, items: [body] };
+  const list = listInside(body);
+  if (list) return { items: list };
+  if (body && typeof body === "object" && !Array.isArray(body)) return { single: true, items: [body] };
   return { error: "jsonが必要です" };
+}
+
+function fingerprint(match) {
+  const party = (mons) => (mons || []).map((mon) => `${mon.id}:${mon.form}:${mon.name}`).join(",");
+  return [match.player, match.league, match.result, match.playedAt, party(match.self), party(match.opponent)].join("|");
 }
 
 /** 1件のオブジェクトも、対戦の配列も、同じ一覧へ足す。 */
@@ -244,12 +310,11 @@ export function ingestMatches(existing, body, now = new Date()) {
   return { status: createdCount > 0 ? 201 : 200, body: { created: createdCount, results }, matches, wrote };
 }
 
-/** 同じ clientId が既にあれば足さない。 */
+/** 中身が同じ再送だけ足さない。同じ clientId でも対戦が違えば別の1件にする。 */
 export function withMatch(matches, match) {
-  if (match.clientId) {
-    const existing = matches.find((row) => row.clientId === match.clientId && row.player === match.player);
-    if (existing) return { matches, created: false, match: existing };
-  }
+  const finger = fingerprint(match);
+  const existing = matches.find((row) => fingerprint(row) === finger);
+  if (existing) return { matches, created: false, match: existing };
   return { matches: [match, ...matches].slice(0, 2000), created: true, match };
 }
 
