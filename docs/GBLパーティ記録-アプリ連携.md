@@ -119,7 +119,7 @@ Content-Type: application/json
 
 サイトは受け取った対戦を、新しいものが先になるように溜めます。1回の配列は古いものから順に足すので、配列の最後が一番上になります。上限は2000件で、古いものから落ちます。
 
-本番の Worker `pokemon-ll` には、変数名 `GBL_MATCHES` で KV が結んである。名前空間の名前は `matches` で、中に書くキーも `matches` です。この変数名をコードが見ているので、アプリから送った対戦はここに残ります。次に `wrangler deploy` するときは、同じ結びを `wrangler.jsonc` の `kv_namespaces` にも書いてください。ダッシュボードだけにある結びは、デプロイで外れることがあります。書く ID は、ダッシュボードの名前空間 `matches` の ID です。外れたあいだの記録は、その Worker が生きているあいだだけのメモリに入り、再起動でダミーの5件に戻ります。ローカルの開発サーバは `work/gbl-matches.json` に書きます。
+本番の対戦は、Worker `pokemon-ll` の変数 `GBL_MATCHES` に残します。名前空間の名前は `matches`、ID は `e56f508d1fa14b8087011fb329215726`、中のキーは `matches` です。この結びは `wrangler.jsonc` の `kv_namespaces` に書いてあるので、デプロイしても外れません。キーが空のとき、画面には確認用の5件を出しますが、その読み取りでは保存しません。アプリから1件でも届いたときだけ、確認用と一緒に書き込みます。ローカルの開発サーバは `work/gbl-matches.json` に書きます。
 
 ## iPhone（URLSession）
 

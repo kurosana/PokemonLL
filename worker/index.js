@@ -43,9 +43,8 @@ async function readGbl(env) {
   if (env.GBL_MATCHES) {
     const raw = await env.GBL_MATCHES.get("matches");
     if (raw) return JSON.parse(raw);
-    const seed = seedMatches();
-    await env.GBL_MATCHES.put("matches", JSON.stringify(seed));
-    return seed;
+    // 空に見えただけで初期データを書き戻すと、別の場所に残っている記録を消す。
+    return seedMatches();
   }
   if (!gblMemory) gblMemory = seedMatches();
   return gblMemory;

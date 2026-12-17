@@ -13,5 +13,11 @@
   },
   "compatibility_flags": [
     "nodejs_compat"
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "GBL_MATCHES",
+      "id": "e56f508d1fa14b8087011fb329215726"
+    }
   ]
 }
