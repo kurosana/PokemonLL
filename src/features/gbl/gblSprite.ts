@@ -1,4 +1,5 @@
 import { getPokemonDisplayName } from "../../lib/pogo/pokemonNameMap";
+import { formFromAppName } from "./gblForm.js";
 
 /** 図鑑番号とメガの種類から、ドット絵の添字。メガX/Y だけ添字が分かれる。 */
 const MEGA_SUFFIX: Record<string, number> = {
@@ -69,6 +70,8 @@ const MEGA_SUFFIX: Record<string, number> = {
 export function gblSpriteOptions(mon: { id: number; name: string; form?: string }) {
   if (mon.form && mon.form !== "Normal") return { form: mon.form };
   const base = getPokemonDisplayName(mon.id, "");
+  const named = formFromAppName(mon.name, base);
+  if (named) return { form: named };
   const name = mon.name.trim();
   if (!base || name === base) return { form: mon.form || "Normal" };
   const candidates: [string, string][] = [

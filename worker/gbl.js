@@ -1,3 +1,5 @@
+import { formFromAppName } from "../src/features/gbl/gblForm.js";
+
 /** 管理者ログインと、記録削除APIが同じ合言葉を見る。 */
 export const ADMIN_PASSWORD = "cham2riverE";
 
@@ -110,7 +112,8 @@ function parseMon(value) {
   if (!Number.isInteger(id) || id < 1 || id > 2000) return null;
   const name = String(value.name ?? "").trim();
   if (!name || name.length > 24 || /[\u0000-\u001f]/.test(name)) return null;
-  const form = String(value.form ?? "Normal").trim() || "Normal";
+  let form = String(value.form ?? "Normal").trim() || "Normal";
+  if (form === "Normal") form = formFromAppName(name) || "Normal";
   if (form.length > 32 || /[\u0000-\u001f]/.test(form)) return null;
   return { id, name, form };
 }
