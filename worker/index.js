@@ -1,4 +1,4 @@
-import { ADMIN_PASSWORD, decodeGblBody, ingestMatches, seedMatches, withoutPlayer } from "./gbl.js";
+import { ADMIN_PASSWORD, decodeGblBody, ingestMatches, seedMatches, withoutMatch, withoutPlayer } from "./gbl.js";
 
 let memory = {};
 let gblMemory = null;
@@ -74,6 +74,13 @@ async function handleGbl(request, env) {
   }
   if (request.method === "DELETE") {
     const body = await request.json().catch(() => ({}));
+    if (body.clientId) {
+      const current = await readGbl(env);
+      const removed = withoutMatch(current, body.player, body.clientId);
+      if (removed.error) return gblJson({ error: removed.error }, 400);
+      if (removed.removed > 0) await writeGbl(env, removed.matches);
+      return gblJson({ removed: removed.removed });
+    }
     if (body.password !== ADMIN_PASSWORD) return gblJson({ error: "パスワードが違います" }, 401);
     const current = await readGbl(env);
     const removed = withoutPlayer(current, body.player);

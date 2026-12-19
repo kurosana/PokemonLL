@@ -324,13 +324,13 @@ export function ingestMatches(existing, body, now = new Date()) {
 }
 
 /**
- * clientId がある対戦は、そのIDを1件とみなす。
- * 同じIDの再送は増やさず、中身が違えばその1件を最新に更新する。
- * IDが違う対戦は、パーティも時刻も同じでも別の1件にする。
+ * 同じプレイヤーの同じ clientId は1件。
+ * 再送は増やさず、中身が違えばその1件を最新にする。
+ * プレイヤーか clientId が違えば、中身が同じでも別の1件にする。
  */
 export function withMatch(matches, match) {
   if (match.clientId) {
-    const index = matches.findIndex((row) => row.clientId === match.clientId);
+    const index = matches.findIndex((row) => row.player === match.player && row.clientId === match.clientId);
     if (index >= 0) {
       const current = matches[index];
       if (fingerprint(current) === fingerprint(match)) {
@@ -356,6 +356,17 @@ export function withMatch(matches, match) {
     if (existing) return { matches, created: false, match: existing, changed: false };
   }
   return { matches: [match, ...matches].slice(0, 2000), created: true, match, changed: true };
+}
+
+/** アプリからの1件削除。パスワードは見ない。無ければ消した件数は0。 */
+export function withoutMatch(matches, player, clientId) {
+  const name = cleanPlayerName(player);
+  if (!name) return { error: "プレイヤー名がありません" };
+  const id = cleanClientId(clientId);
+  if (id == null) return { error: "clientId の形が違います" };
+  if (!id) return { error: "clientId がありません" };
+  const next = matches.filter((row) => !(row.player === name && row.clientId === id));
+  return { matches: next, removed: matches.length - next.length, name, clientId: id };
 }
 
 export function withoutPlayer(matches, player) {

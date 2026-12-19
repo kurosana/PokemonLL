@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
-import { ADMIN_PASSWORD, decodeGblBody, ingestMatches, seedMatches, withoutPlayer } from "./worker/gbl.js";
+import { ADMIN_PASSWORD, decodeGblBody, ingestMatches, seedMatches, withoutMatch, withoutPlayer } from "./worker/gbl.js";
 import react from "@vitejs/plugin-react";
 import { cloudflare } from "@cloudflare/vite-plugin";
 
@@ -125,6 +125,16 @@ function gblMatches(): Plugin {
             return;
           }
           if (req.method === "DELETE") {
+            if (body?.clientId) {
+              const removed = withoutMatch(read(), body?.player, body.clientId);
+              if (removed.error || !removed.matches) {
+                send(res, 400, { error: removed.error });
+                return;
+              }
+              if (removed.removed > 0) write(removed.matches);
+              send(res, 200, { removed: removed.removed });
+              return;
+            }
             if (body?.password !== ADMIN_PASSWORD) {
               send(res, 401, { error: "パスワードが違います" });
               return;
